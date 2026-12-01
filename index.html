@@ -1,0 +1,2204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DompetKeluarga — Pencatatan & Anggaran Keuangan Keluarga</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk Grafik Analitik -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-active { border-bottom: 2px solid #059669; color: #059669; font-weight: 600; }
+        .progress-transition { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header & Workspace Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between py-3.5 gap-3">
+                <!-- Brand Logo -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-display font-bold text-lg sm:text-xl text-slate-900 leading-tight">Dompet<span class="text-emerald-600">Keluarga</span></h1>
+                        <p class="text-[11px] text-slate-500 font-medium hidden sm:block">Shared Family Workspace • Mulai Des 2026</p>
+                    </div>
+                </div>
+
+                <!-- Controls: Dynamic Month Selector + Add Month, Active Profile Switcher, Export & Quick Add CTA -->
+                <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                    <!-- Dynamic Month Selector Group -->
+                    <div class="flex items-center bg-slate-100 rounded-xl border border-slate-200 p-0.5">
+                        <div class="relative">
+                            <select id="monthSelector" class="appearance-none bg-transparent hover:bg-slate-200/60 text-slate-800 text-xs sm:text-sm font-semibold rounded-lg pl-3 pr-7 py-2 focus:outline-none cursor-pointer transition">
+                                <!-- Diisi otomatis mulai Desember 2026 s.d. seterusnya -->
+                            </select>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        </div>
+                        <button onclick="addNextMonthPeriod(true)" class="p-2 text-emerald-700 hover:bg-emerald-100 rounded-lg transition" title="Tambah Bulan Berikutnya (Tanpa Batas)">
+                            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Active Family Member Switcher -->
+                    <button id="userSwitcherBtn" onclick="cycleActiveMember()" class="flex items-center gap-2 bg-slate-100 hover:bg-slate-200/70 text-slate-700 text-xs sm:text-sm font-medium rounded-xl px-3 py-2 border border-slate-200 transition" title="Klik untuk ganti profil anggota keluarga aktif">
+                        <span id="activeMemberAvatar" class="w-6 h-6 rounded-full bg-rose-100 text-rose-700 font-bold text-xs flex items-center justify-center">I</span>
+                        <span id="activeMemberLabel" class="hidden md:inline font-semibold">Istri</span>
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-slate-400"></i>
+                    </button>
+
+                    <!-- Google Sheets Cloud Sync Status Button -->
+                    <button id="gsheetStatusBtn" onclick="openGSheetModal()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/70 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 border border-slate-200 transition" title="Pengaturan Sinkronisasi Google Sheets">
+                        <span id="gsheetStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+                        <span id="gsheetStatusText" class="hidden lg:inline">Mode Lokal</span>
+                    </button>
+
+                    <!-- Export CSV Button -->
+                    <button onclick="exportToCSV()" class="hidden sm:flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl px-3 py-2.5 border border-slate-200 transition" title="Unduh Laporan Excel/CSV">
+                        <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+                        <span class="hidden xl:inline">Ekspor CSV</span>
+                    </button>
+
+                    <!-- Primary CTA: + Catat Transaksi -->
+                    <button onclick="openTransactionModal()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold rounded-xl px-4 py-2.5 shadow-md shadow-emerald-600/20 transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Catat Transaksi</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex gap-5 sm:gap-7 overflow-x-auto text-sm border-t border-slate-100 pt-1">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-active py-2.5 px-1 whitespace-nowrap flex items-center gap-2 transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Ringkasan & Anggaran
+                </button>
+                <button onclick="switchTab('transactions')" id="tab-transactions" class="text-slate-500 hover:text-slate-800 py-2.5 px-1 whitespace-nowrap flex items-center gap-2 transition">
+                    <i data-lucide="receipt" class="w-4 h-4"></i> Buku Kas Harian
+                    <span id="txCountBadge" class="bg-slate-100 text-slate-600 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('members')" id="tab-members" class="text-slate-500 hover:text-slate-800 py-2.5 px-1 whitespace-nowrap flex items-center gap-2 transition">
+                    <i data-lucide="users" class="w-4 h-4"></i> Profil Anggota Keluarga
+                    <span id="memberCountBadge" class="bg-slate-100 text-slate-600 text-xs font-bold px-2 py-0.5 rounded-full">3</span>
+                </button>
+                <button onclick="switchTab('analytics')" id="tab-analytics" class="text-slate-500 hover:text-slate-800 py-2.5 px-1 whitespace-nowrap flex items-center gap-2 transition">
+                    <i data-lucide="pie-chart" class="w-4 h-4"></i> Analitik & Grafik
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- TOP SUMMARY CARDS -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Card 1: Total Penghasilan -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Penghasilan</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="arrow-down-left" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div id="cardTotalIncome" class="font-display font-bold text-2xl text-slate-900">Rp 8.900.000</div>
+                <p id="cardIncomeBreakdown" class="text-xs text-slate-500 mt-1.5 truncate">Suami Rp 5,5jt • Istri Rp 3,4jt</p>
+            </div>
+
+            <!-- Card 2: Pengeluaran Rutin -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pengeluaran Rutin</span>
+                    <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div id="cardTotalExpense" class="font-display font-bold text-2xl text-slate-900">Rp 0</div>
+                <div class="flex items-center justify-between text-xs mt-1.5">
+                    <span class="text-slate-500">Anggaran: <strong id="cardBudgetExpense" class="text-slate-700">Rp 5.820.000</strong></span>
+                    <span id="cardExpensePct" class="font-semibold text-emerald-600">0%</span>
+                </div>
+            </div>
+
+            <!-- Card 3: Tabungan & Sisa Dana -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tabungan & Sisa Dana</span>
+                    <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                        <i data-lucide="piggy-bank" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div id="cardTotalSavings" class="font-display font-bold text-2xl text-blue-700">Rp 3.080.000</div>
+                <p id="cardSavingsSub" class="text-xs text-slate-500 mt-1.5 truncate">Tab. Deo Rp 300rb + Sisa Rp 2,78jt</p>
+            </div>
+
+            <!-- Card 4: Sisa Kuota Anggaran Bulan Ini -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs hover:shadow-md transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sisa Anggaran Belanja</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div id="cardRemainingBudget" class="font-display font-bold text-2xl text-slate-900">Rp 5.820.000</div>
+                <p id="cardDailySafe" class="text-xs text-slate-500 mt-1.5 truncate">Sisa kuota belanja rutin bulan ini</p>
+            </div>
+        </section>
+
+        <!-- VIEW 1: DASHBOARD & ANGGARAN -->
+        <div id="view-dashboard" class="space-y-6">
+            
+            <!-- Financial Health Ratio Bar -->
+            <section class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-2xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="font-display font-bold text-base sm:text-lg text-slate-900 flex items-center gap-2">
+                            <i data-lucide="activity" class="w-5 h-5 text-emerald-600"></i>
+                            Rasio Kesehatan Finansial Keluarga
+                        </h2>
+                        <p class="text-xs text-slate-500">Perbandingan alokasi anggaran terhadap total penghasilan (Ideal: Pokok ≤55%, Keinginan ≤20%, Tabungan ≥25%)</p>
+                    </div>
+                    <span id="healthBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Sangat Sehat
+                    </span>
+                </div>
+
+                <!-- Stacked Ratio Progress Bar -->
+                <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex p-0.5 gap-0.5">
+                    <div id="barNeeds" class="bg-emerald-500 h-full rounded-l-full progress-transition" style="width: 52%"></div>
+                    <div id="barWants" class="bg-amber-400 h-full progress-transition" style="width: 13.5%"></div>
+                    <div id="barSavings" class="bg-blue-500 h-full rounded-r-full progress-transition" style="width: 34.5%"></div>
+                </div>
+
+                <!-- Legend -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 text-xs">
+                    <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <span class="font-medium text-slate-700">Kebutuhan Pokok (Needs)</span>
+                        </div>
+                        <span id="ratioNeedsText" class="font-bold text-slate-900">51.9%</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                            <span class="font-medium text-slate-700">Keinginan (Wants)</span>
+                        </div>
+                        <span id="ratioWantsText" class="font-bold text-slate-900">13.5%</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                            <span class="font-medium text-slate-700">Tabungan & Sisa (Savings)</span>
+                        </div>
+                        <span id="ratioSavingsText" class="font-bold text-blue-700">34.6%</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Income Sources Panel (Bisa Tambah & Hapus Pos Pemasukan) -->
+            <section class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 class="font-semibold text-sm text-slate-800 flex items-center gap-2">
+                        <span class="w-2 h-5 rounded-full bg-emerald-500"></span>
+                        Sumber Penghasilan Keluarga
+                    </h3>
+                    <div class="flex items-center gap-3">
+                        <button onclick="openAddIncomeSourceModal()" class="text-xs font-semibold text-slate-600 hover:text-emerald-700 flex items-center gap-1">
+                            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> + Pos Penghasilan
+                        </button>
+                        <button onclick="openTransactionModal('income')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Catat Pemasukan
+                        </button>
+                    </div>
+                </div>
+                <div id="incomeGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <!-- Diisi via JS -->
+                </div>
+            </section>
+
+            <!-- Dynamic Budget Categories Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-slate-900">Rincian Anggaran & Realisasi per Kategori</h2>
+                    <p class="text-xs text-slate-500">Tambah kategori baru, tambah/edit/hapus sub-pos anggaran, atau salin ke bulan berikutnya.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openAddCategoryModal()" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3.5 py-2 rounded-xl transition">
+                        <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+                        + Tambah Kategori Baru
+                    </button>
+                    <button onclick="copyBudgetToNextMonth()" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        Salin ke Bulan Berikutnya
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Categories Grid -->
+            <section id="budgetCategoriesContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- Kategori Anggaran dirender secara dinamis via JS -->
+            </section>
+        </div>
+
+        <!-- VIEW 2: BUKU KAS HARIAN (TRANSACTIONS LOG) -->
+        <div id="view-transactions" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h2 class="font-display font-bold text-lg text-slate-900">Buku Kas Harian Keluarga</h2>
+                        <p class="text-xs text-slate-500">Setiap transaksi yang dicatat otomatis memperbarui realisasi anggaran bulan aktif.</p>
+                    </div>
+                    <!-- Filter Controls -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="filterGroup" onchange="renderTransactions()" class="bg-slate-50 border border-slate-200 text-xs font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <!-- Diisi dinamis -->
+                        </select>
+                        <select id="filterRecorder" onchange="renderTransactions()" class="bg-slate-50 border border-slate-200 text-xs font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <!-- Diisi dinamis berdasarkan daftar anggota keluarga -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Responsive Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                <th class="py-3 px-3">Tanggal</th>
+                                <th class="py-3 px-3">Kategori & Pos</th>
+                                <th class="py-3 px-3">Keterangan</th>
+                                <th class="py-3 px-3">Sumber Dana</th>
+                                <th class="py-3 px-3">Anggota</th>
+                                <th class="py-3 px-3 text-right">Nominal</th>
+                                <th class="py-3 px-2 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionTableBody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi via JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="emptyTxState" class="hidden py-12 text-center">
+                    <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="file-text" class="w-6 h-6"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-700">Belum ada transaksi tercatat di bulan ini</p>
+                    <p class="text-xs text-slate-500 mt-1">Klik tombol "+ Catat Transaksi" di kanan atas untuk mulai mencatat.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: PROFIL ANGGOTA KELUARGA (TAMBAH, EDIT, HAPUS) -->
+        <div id="view-members" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-slate-900">Profil Anggota Keluarga</h2>
+                    <p class="text-xs text-slate-500">Kelola anggota keluarga (Istri, Suami, Anak/Deo, Orang Tua, dll.), lihat ringkasan transaksi per anggota, dan atur profil aktif.</p>
+                </div>
+                <button onclick="openMemberModal()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-md shadow-emerald-600/20 transition self-start">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    + Tambah Anggota Keluarga
+                </button>
+            </div>
+
+            <div id="membersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Kartu Profil Anggota dirender via JS -->
+            </div>
+        </div>
+
+        <!-- VIEW 4: ANALITIK & GRAFIK -->
+        <div id="view-analytics" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Doughnut Chart -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs">
+                    <h3 class="font-display font-bold text-base text-slate-900 mb-1">Proporsi Realisasi Pengeluaran</h3>
+                    <p class="text-xs text-slate-500 mb-4">Distribusi pengeluaran berdasarkan kelompok kebutuhan keluarga</p>
+                    <div class="relative h-72 w-full flex items-center justify-center">
+                        <canvas id="expenseDoughnutChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Bar Chart: Anggaran vs Realisasi -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs">
+                    <h3 class="font-display font-bold text-base text-slate-900 mb-1">Perbandingan Anggaran vs Realisasi</h3>
+                    <p class="text-xs text-slate-500 mb-4">Evaluasi disiplin anggaran per kelompok kategori (dalam Rupiah)</p>
+                    <div class="relative h-72 w-full">
+                        <canvas id="budgetBarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reset Data Footer Option -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h4 class="text-sm font-bold text-slate-800">Pengaturan Penyimpanan & Data Aplikasi</h4>
+                    <p class="text-xs text-slate-500">Hubungkan ke Google Sheets untuk sinkronisasi antarperangkat (Suami & Istri) atau kelola data lokal.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openGSheetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
+                        Pengaturan Google Sheets
+                    </button>
+                    <button onclick="openConfirmModal('Reset Semua Data?', 'Seluruh perubahan kategori, anggota, dan transaksi akan dikembalikan ke data bawaan Desember 2026.', () => resetToDefaultData())" class="px-4 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
+                        Reset ke Data Awal
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODAL 1: CATAT TRANSAKSI BARU -->
+    <div id="transactionModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <h3 class="font-display font-bold text-lg text-slate-900">Catat Transaksi Baru</h3>
+                <button onclick="closeModal('transactionModal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="transactionForm" onsubmit="handleSaveTransaction(event)" class="p-6 space-y-4">
+                <!-- Tipe Transaksi -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Jenis Transaksi</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="setTxType('expense')" id="btnTypeExpense" class="py-2 px-3 rounded-xl text-xs font-semibold border border-emerald-600 bg-emerald-50 text-emerald-700 transition">Pengeluaran</button>
+                        <button type="button" onclick="setTxType('saving')" id="btnTypeSaving" class="py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Tabungan</button>
+                        <button type="button" onclick="setTxType('income')" id="btnTypeIncome" class="py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Pemasukan</button>
+                    </div>
+                    <input type="hidden" id="txType" value="expense">
+                </div>
+
+                <!-- Nominal -->
+                <div>
+                    <label for="txAmount" class="block text-xs font-semibold text-slate-600 mb-1">Nominal (Rp)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">Rp</span>
+                        <input type="number" id="txAmount" required min="100" step="100" placeholder="150000" class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Kategori & Sub-Kategori -->
+                <div>
+                    <label for="txCategory" class="block text-xs font-semibold text-slate-600 mb-1">Pos Anggaran / Kategori</label>
+                    <select id="txCategory" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </select>
+                </div>
+
+                <!-- Deskripsi -->
+                <div>
+                    <label for="txDesc" class="block text-xs font-semibold text-slate-600 mb-1">Keterangan Transaksi</label>
+                    <input type="text" id="txDesc" required placeholder="Contoh: Belanja sayur & lauk mingguan" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <!-- Tanggal & Anggota Keluarga -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="txDate" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal</label>
+                        <input type="date" id="txDate" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label for="txMember" class="block text-xs font-semibold text-slate-600 mb-1">Anggota Keluarga</label>
+                        <select id="txMember" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <!-- Diisi dinamis dari daftar profil anggota -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Sumber Rekening -->
+                <div>
+                    <label for="txSource" class="block text-xs font-semibold text-slate-600 mb-1">Sumber Dana / Rekening</label>
+                    <select id="txSource" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="Rekening Istri">Rekening Istri</option>
+                        <option value="Rekening Suami">Rekening Suami</option>
+                        <option value="Dompet Tunai">Dompet Tunai</option>
+                        <option value="E-Wallet / QRIS">E-Wallet / QRIS</option>
+                    </select>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeModal('transactionModal')" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 transition">Simpan Transaksi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: TAMBAH KATEGORI UTAMA BARU -->
+    <div id="addCategoryModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-base text-slate-900">Tambah Kategori Anggaran Baru</h3>
+                <button onclick="closeModal('addCategoryModal')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleAddCategory(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Kategori Utama</label>
+                    <input type="text" id="newCatName" required placeholder="Contoh: Cicilan & Asuransi / Pendidikan" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kelompok Rasio Keuangan</label>
+                    <select id="newCatRatioType" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="needs">Kebutuhan Pokok (Needs)</option>
+                        <option value="wants">Keinginan / Gaya Hidup (Wants)</option>
+                        <option value="savings">Tabungan & Investasi (Savings)</option>
+                    </select>
+                </div>
+                <div class="border-t border-slate-100 pt-3">
+                    <p class="text-xs font-semibold text-slate-700 mb-2">Sub-Pos Pertama dalam Kategori Ini</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="newCatFirstItemName" required placeholder="Nama Sub-Pos" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <input type="number" id="newCatFirstItemBudget" required min="0" step="5000" placeholder="Anggaran (Rp)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('addCategoryModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Buat Kategori</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: TAMBAH / EDIT SUB-POS ANGGARAN -->
+    <div id="subItemModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-6">
+            <h3 id="subItemModalTitle" class="font-display font-bold text-base text-slate-900 mb-1">Tambah Sub-Pos Anggaran</h3>
+            <p id="subItemModalSubtitle" class="text-xs text-slate-500 mb-4">Kategori: Rumah Tangga</p>
+            <form onsubmit="handleSaveSubItem(event)" class="space-y-4">
+                <input type="hidden" id="subItemMode" value="add">
+                <input type="hidden" id="subItemGroupId">
+                <input type="hidden" id="subItemId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sub-Pos</label>
+                    <input type="text" id="subItemNameInput" required placeholder="Contoh: Vitamin Anak / Servis Motor" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nominal Anggaran Bulanan (Rp)</label>
+                    <input type="number" id="subItemBudgetInput" required min="0" step="5000" placeholder="250000" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div id="subItemRatioWrapper">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Klasifikasi Rasio</label>
+                    <select id="subItemRatioInput" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800">
+                        <option value="needs">Kebutuhan Pokok (Needs)</option>
+                        <option value="wants">Keinginan (Wants)</option>
+                        <option value="savings">Tabungan (Savings)</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('subItemModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 4: TAMBAH POS PENGHASILAN -->
+    <div id="addIncomeSourceModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-6">
+            <h3 class="font-display font-bold text-base text-slate-900 mb-1">Tambah Pos Penghasilan</h3>
+            <p class="text-xs text-slate-500 mb-4">Misal: Usaha Sampingan, Dividen, THR, atau Bonus</p>
+            <form onsubmit="handleAddIncomeSource(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sumber Penghasilan</label>
+                    <input type="text" id="newIncomeSourceName" required placeholder="Contoh: Usaha Online / THR" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('addIncomeSourceModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Tambah</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 5: TAMBAH / EDIT PROFIL ANGGOTA KELUARGA -->
+    <div id="memberModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="memberModalTitle" class="font-display font-bold text-base text-slate-900">Tambah Anggota Keluarga</h3>
+                <button onclick="closeModal('memberModal')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleSaveMember(event)" class="space-y-4">
+                <input type="hidden" id="memberEditId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Panggilan / Profil</label>
+                    <input type="text" id="memberNameInput" required placeholder="Contoh: Ibu / Kakak / Adik" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Peran dalam Keluarga</label>
+                    <select id="memberRoleInput" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="Admin Keluarga">Admin Keluarga</option>
+                        <option value="Anggota / Pasangan">Anggota / Pasangan</option>
+                        <option value="Anak / Tanggungan">Anak / Tanggungan</option>
+                        <option value="Orang Tua / Lainnya">Orang Tua / Lainnya</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Warna Tema Avatar</label>
+                    <select id="memberColorInput" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="rose">Merah Mawar (Rose)</option>
+                        <option value="indigo">Biru Indigo</option>
+                        <option value="teal">Hijau Toska (Teal)</option>
+                        <option value="amber">Kuning Emas (Amber)</option>
+                        <option value="purple">Ungu (Purple)</option>
+                        <option value="emerald">Hijau Zamrud (Emerald)</option>
+                    </select>
+                </div>
+                <div id="autoCreateBudgetCatWrapper" class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 flex items-center gap-2.5">
+                    <input type="checkbox" id="autoCreateBudgetCat" class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500">
+                    <label for="autoCreateBudgetCat" class="text-xs text-slate-700 font-medium cursor-pointer">
+                        Sekaligus buatkan kategori anggaran <strong>"Kebutuhan [Nama]"</strong>
+                    </label>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('memberModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Simpan Profil</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 6: KONFIRMASI AMAN (PENGGANTI CONFIRM()) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-6">
+            <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-3">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <h3 id="confirmTitle" class="font-display font-bold text-base text-slate-900 mb-1">Konfirmasi Hapus</h3>
+            <p id="confirmMessage" class="text-xs text-slate-500 mb-5">Apakah Anda yakin ingin menghapus item ini?</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                <button id="confirmExecuteBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 7: PENGATURAN SINKRONISASI GOOGLE SHEETS -->
+    <div id="gsheetModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="sheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display font-bold text-base sm:text-lg text-slate-900">Pengaturan Sinkronisasi Google Sheets</h3>
+                        <p class="text-xs text-slate-500">Simpan & muat data keluarga secara real-time ke Google Spreadsheet Anda</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('gsheetModal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5">
+                <!-- Status & Last Sync Info -->
+                <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span id="modalSyncDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                        <span id="modalSyncStatusLabel" class="font-semibold text-slate-700">Belum terhubung ke Google Sheets</span>
+                    </div>
+                    <span id="modalLastSyncTime" class="text-slate-400">Terakhir sinkron: -</span>
+                </div>
+
+                <!-- Input URL Web App -->
+                <div>
+                    <label for="gsheetUrlInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Google Apps Script Web App URL
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="gsheetUrlInput" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" onclick="saveGSheetSettings()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shrink-0">
+                            Simpan URL
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Auto-Sync Toggle & Manual Push/Pull Buttons -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-4">
+                    <label class="flex items-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="gsheetAutoSyncCheckbox" onchange="toggleAutoSync(this.checked)" class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-800">Auto-Sync Otomatis</span>
+                            <span class="block text-[11px] text-slate-500">Otomatis simpan ke GSheet tiap kali ada perubahan data</span>
+                        </div>
+                    </label>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="pullFromGSheet(false)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs transition">
+                            <i data-lucide="cloud-download" class="w-3.5 h-3.5 text-blue-600"></i>
+                            Muat (Pull)
+                        </button>
+                        <button type="button" onclick="pushToGSheet(false)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                            Simpan (Push)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panduan Copy-Paste Google Apps Script -->
+                <div class="border-t border-slate-200 pt-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-display font-bold text-sm text-slate-900">Panduan Setup Google Sheets (1 Menit)</h4>
+                        <button type="button" onclick="copyAppsScriptCode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            Salin Kode Script
+                        </button>
+                    </div>
+
+                    <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1.5 leading-relaxed">
+                        <li>Buka <a href="https://sheets.new" target="_blank" rel="noopener" class="text-emerald-600 font-semibold underline">Google Sheets baru (sheets.new)</a> di akun Google Anda.</li>
+                        <li>Klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>.</li>
+                        <li>Hapus seluruh kode yang ada di editor, lalu tempel (<em>paste</em>) kode di bawah ini dan klik <strong>Simpan (Ctrl+S)</strong>.</li>
+                        <li>Klik tombol biru <strong>Terapkan (Deploy) &rarr; Deployment baru (New deployment)</strong>.</li>
+                        <li>Pilih jenis <strong>Aplikasi web (Web app)</strong>, atur <em>Yang memiliki akses (Who has access)</em> menjadi <strong>Siapa saja (Anyone)</strong>, lalu klik <strong>Terapkan</strong> &amp; izinkan akses.</li>
+                        <li>Salin <strong>URL Aplikasi Web</strong> yang muncul, tempel pada kolom di atas, lalu klik <strong>Simpan URL</strong>.</li>
+                    </ol>
+
+                    <div class="relative">
+                        <pre id="appsScriptCodeBlock" class="bg-slate-900 text-slate-100 text-[11px] font-mono p-3.5 rounded-xl overflow-x-auto max-h-48 leading-relaxed select-all">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Database_DompetKeluarga');
+  if (!sheet) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'empty', data: null }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  var jsonStr = sheet.getRange('A2').getValue();
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    updatedAt: sheet.getRange('B2').getValue(),
+    data: jsonStr ? JSON.parse(jsonStr) : null
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var payload = JSON.parse(e.postData.contents);
+  var now = new Date().toLocaleString('id-ID');
+
+  // 1. Simpan Backup State Lengkap (untuk sinkronisasi aplikasi)
+  var dbSheet = getOrCreateSheet(ss, 'Database_DompetKeluarga');
+  dbSheet.clear();
+  dbSheet.appendRow(['JSON_STATE', 'TERAKHIR_UPDATE']);
+  dbSheet.appendRow([JSON.stringify(payload), now]);
+
+  // 2. Tab Rapi: Profil Anggota Keluarga
+  var memSheet = getOrCreateSheet(ss, 'Anggota_Keluarga');
+  memSheet.clear();
+  memSheet.appendRow(['ID', 'Nama Anggota', 'Peran', 'Warna Avatar']);
+  (payload.members || []).forEach(function(m) {
+    memSheet.appendRow([m.id, m.name, m.role, m.color]);
+  });
+
+  // 3. Tab Rapi: Kategori & Anggaran Bulanan
+  var budSheet = getOrCreateSheet(ss, 'Anggaran_Kategori');
+  budSheet.clear();
+  budSheet.appendRow(['Kategori Utama', 'Sub-Pos Anggaran', 'Klasifikasi Rasio', 'Anggaran Default (Rp)']);
+  (payload.categoryGroups || []).forEach(function(g) {
+    (g.items || []).forEach(function(item) {
+      budSheet.appendRow([g.name, item.name, item.ratioType || g.ratioType, item.defaultBudget || 0]);
+    });
+  });
+
+  // 4. Tab Rapi: Buku Kas Transaksi Harian
+  var txSheet = getOrCreateSheet(ss, 'Transaksi_Harian');
+  txSheet.clear();
+  txSheet.appendRow(['Tanggal', 'Periode Bulan', 'Tipe', 'ID Kategori', 'ID Pos', 'Keterangan', 'Sumber Dana', 'ID Anggota', 'Nominal (Rp)']);
+  (payload.transactions || []).forEach(function(t) {
+    txSheet.appendRow([t.date, t.month, t.type, t.groupId, t.itemId, t.desc, t.source, t.memberId, t.amount]);
+  });
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    updatedAt: now
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateSheet(ss, name) {
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  return sheet;
+}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. KONSTANTA & DATA BAWAAN (DESEMBER 2026+)
+        // ==========================================
+        const MONTH_NAMES_ID = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        function formatMonthLabel(ym) {
+            const [y, m] = ym.split('-').map(Number);
+            return `${MONTH_NAMES_ID[m - 1]} ${y}`;
+        }
+
+        function getNextMonthId(ym) {
+            let [y, m] = ym.split('-').map(Number);
+            m += 1;
+            if (m > 12) {
+                m = 1;
+                y += 1;
+            }
+            return `${y}-${String(m).padStart(2, '0')}`;
+        }
+
+        // Daftar periode awal: Desember 2026 s.d. Desember 2027 (bisa ditambah tanpa batas)
+        function generateInitialPeriods() {
+            const list = [];
+            let cur = '2026-12';
+            for (let i = 0; i < 13; i++) {
+                list.push(cur);
+                cur = getNextMonthId(cur);
+            }
+            return list;
+        }
+
+        const DEFAULT_MEMBERS = [
+            { id: 'mem_istri', name: 'Istri', role: 'Admin Keluarga', color: 'rose' },
+            { id: 'mem_suami', name: 'Suami', role: 'Anggota / Pasangan', color: 'indigo' },
+            { id: 'mem_deo', name: 'Deo', role: 'Anak / Tanggungan', color: 'teal' }
+        ];
+
+        const DEFAULT_INCOME_ITEMS = [
+            { id: 'gaji_suami', name: 'Gaji Suami' },
+            { id: 'gaji_istri', name: 'Gaji Istri' },
+            { id: 'honor', name: 'Honor / Bonus' },
+            { id: 'tambahan_lain', name: 'Tambahan Lain-lain' }
+        ];
+
+        const DEFAULT_CATEGORY_GROUPS = [
+            {
+                id: 'rumah',
+                name: 'Rumah Tangga',
+                icon: 'home',
+                ratioType: 'needs',
+                items: [
+                    { id: 'bahan_makanan', name: 'Bahan Makanan', defaultBudget: 2000000, ratioType: 'needs' },
+                    { id: 'wifi', name: 'WiFi - Paket Data', defaultBudget: 300000, ratioType: 'needs' },
+                    { id: 'pln', name: 'Listrik PLN', defaultBudget: 500000, ratioType: 'needs' },
+                    { id: 'pdam', name: 'Air PDAM', defaultBudget: 50000, ratioType: 'needs' },
+                    { id: 'keamanan', name: 'Keamanan - Jaga Malam', defaultBudget: 20000, ratioType: 'needs' },
+                    { id: 'aqua_gas', name: 'Aqua dan Gas', defaultBudget: 150000, ratioType: 'needs' }
+                ]
+            },
+            {
+                id: 'deo',
+                name: 'Kebutuhan Deo (Anak)',
+                icon: 'baby',
+                ratioType: 'needs',
+                items: [
+                    { id: 'popok', name: 'Popok Deo', defaultBudget: 500000, ratioType: 'needs' },
+                    { id: 'skincare_deo', name: 'Skincare Deo', defaultBudget: 300000, ratioType: 'needs' }
+                ]
+            },
+            {
+                id: 'istri',
+                name: 'Pribadi Istri',
+                icon: 'sparkles',
+                ratioType: 'wants',
+                items: [
+                    { id: 'skincare_istri', name: 'Skincare Istri', defaultBudget: 500000, ratioType: 'wants' },
+                    { id: 'transport_istri', name: 'Transport Istri', defaultBudget: 200000, ratioType: 'needs' },
+                    { id: 'jajan_istri', name: 'Uang Jajan Istri', defaultBudget: 200000, ratioType: 'wants' }
+                ]
+            },
+            {
+                id: 'suami',
+                name: 'Pribadi Suami',
+                icon: 'user',
+                ratioType: 'wants',
+                items: [
+                    { id: 'skincare_suami', name: 'Skincare Suami', defaultBudget: 200000, ratioType: 'wants' },
+                    { id: 'transport_suami', name: 'Transport Suami', defaultBudget: 200000, ratioType: 'needs' },
+                    { id: 'jajan_suami', name: 'Uang Jajan Suami', defaultBudget: 200000, ratioType: 'wants' }
+                ]
+            },
+            {
+                id: 'gayahidup',
+                name: 'Gaya Hidup & Lainnya',
+                icon: 'shopping-bag',
+                ratioType: 'wants',
+                items: [
+                    { id: 'shopping_dll', name: 'Biaya Shopping DLL', defaultBudget: 500000, ratioType: 'wants' }
+                ]
+            },
+            {
+                id: 'tabungan',
+                name: 'Tabungan & Tujuan',
+                icon: 'piggy-bank',
+                ratioType: 'savings',
+                items: [
+                    { id: 'tabungan_deo', name: 'Tabungan Deo', defaultBudget: 300000, ratioType: 'savings' }
+                ]
+            }
+        ];
+
+        // State Utama Aplikasi
+        let state = {
+            periods: [],
+            currentMonth: '2026-12',
+            members: [],
+            activeMemberId: 'mem_istri',
+            incomeItems: [],
+            categoryGroups: [],
+            budgetsByMonth: {}, // { '2026-12': { bahan_makanan: 2000000, ... } }
+            transactions: []
+        };
+
+        let doughnutChartInstance = null;
+        let barChartInstance = null;
+
+        // Konfigurasi Google Sheets Sync
+        const GSHEET_CONFIG_KEY = 'dompetkeluarga_gsheet_cfg';
+        let gsheetConfig = {
+            url: '',
+            autoSync: true,
+            lastSync: ''
+        };
+        let syncDebounceTimer = null;
+        let isSyncing = false;
+
+        // ==========================================
+        // 2. HELPERS & STORAGE
+        // ==========================================
+        function formatRupiah(num) {
+            return 'Rp ' + Math.round(num || 0).toLocaleString('id-ID');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-slate-900 text-white' : 'bg-rose-600 text-white';
+            toast.className = `${bg} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300`;
+            toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'alert-circle'}" class="w-4 h-4 ${type === 'success' ? 'text-emerald-400' : 'text-white'}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function getColorClasses(color) {
+            const map = {
+                rose: 'bg-rose-100 text-rose-700 border-rose-200',
+                indigo: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+                teal: 'bg-teal-100 text-teal-700 border-teal-200',
+                amber: 'bg-amber-100 text-amber-700 border-amber-200',
+                purple: 'bg-purple-100 text-purple-700 border-purple-200',
+                emerald: 'bg-emerald-100 text-emerald-700 border-emerald-200'
+            };
+            return map[color] || map.emerald;
+        }
+
+        function buildDefaultBudgetMap(groups) {
+            const map = {};
+            groups.forEach(g => {
+                g.items.forEach(item => {
+                    map[item.id] = item.defaultBudget || 0;
+                });
+            });
+            return map;
+        }
+
+        function seedInitialData() {
+            const periods = generateInitialPeriods();
+            const groups = JSON.parse(JSON.stringify(DEFAULT_CATEGORY_GROUPS));
+            const budgetsByMonth = {};
+            periods.forEach(p => {
+                budgetsByMonth[p] = buildDefaultBudgetMap(groups);
+            });
+
+            state = {
+                periods,
+                currentMonth: '2026-12',
+                members: JSON.parse(JSON.stringify(DEFAULT_MEMBERS)),
+                activeMemberId: 'mem_istri',
+                incomeItems: JSON.parse(JSON.stringify(DEFAULT_INCOME_ITEMS)),
+                categoryGroups: groups,
+                budgetsByMonth,
+                transactions: [
+                    // Pemasukan Desember 2026 (Sesuai Book1.xlsx)
+                    { id: 'tx-1', month: '2026-12', date: '2026-12-01', type: 'income', groupId: 'income', itemId: 'gaji_suami', desc: 'Gaji Bulanan Suami (Des 2026)', amount: 5500000, source: 'Rekening Suami', memberId: 'mem_suami' },
+                    { id: 'tx-2', month: '2026-12', date: '2026-12-01', type: 'income', groupId: 'income', itemId: 'gaji_istri', desc: 'Gaji Bulanan Istri (Des 2026)', amount: 3400000, source: 'Rekening Istri', memberId: 'mem_istri' },
+                    // Tabungan & Pengeluaran Sampel Desember 2026
+                    { id: 'tx-3', month: '2026-12', date: '2026-12-02', type: 'saving', groupId: 'tabungan', itemId: 'tabungan_deo', desc: 'Setoran Tabungan Deo Desember', amount: 300000, source: 'Rekening Istri', memberId: 'mem_deo' },
+                    { id: 'tx-4', month: '2026-12', date: '2026-12-03', type: 'expense', groupId: 'rumah', itemId: 'wifi', desc: 'Tagihan WiFi & Paket Data', amount: 300000, source: 'Rekening Istri', memberId: 'mem_istri' },
+                    { id: 'tx-5', month: '2026-12', date: '2026-12-04', type: 'expense', groupId: 'rumah', itemId: 'pln', desc: 'Token Listrik PLN Desember', amount: 450000, source: 'Rekening Suami', memberId: 'mem_suami' },
+                    { id: 'tx-6', month: '2026-12', date: '2026-12-05', type: 'expense', groupId: 'rumah', itemId: 'pdam', desc: 'Tagihan Air PDAM', amount: 50000, source: 'Rekening Istri', memberId: 'mem_istri' },
+                    { id: 'tx-7', month: '2026-12', date: '2026-12-05', type: 'expense', groupId: 'rumah', itemId: 'keamanan', desc: 'Iuran Keamanan & Jaga Malam', amount: 20000, source: 'Dompet Tunai', memberId: 'mem_suami' },
+                    { id: 'tx-8', month: '2026-12', date: '2026-12-06', type: 'expense', groupId: 'rumah', itemId: 'bahan_makanan', desc: 'Belanja Bahan Makanan Mingguan', amount: 920000, source: 'Rekening Istri', memberId: 'mem_istri' },
+                    { id: 'tx-9', month: '2026-12', date: '2026-12-07', type: 'expense', groupId: 'deo', itemId: 'popok', desc: 'Stok Popok Deo', amount: 350000, source: 'Rekening Istri', memberId: 'mem_deo' },
+                    { id: 'tx-10', month: '2026-12', date: '2026-12-08', type: 'expense', groupId: 'deo', itemId: 'skincare_deo', desc: 'Sabun & Lotion Telon Deo', amount: 180000, source: 'Rekening Istri', memberId: 'mem_deo' },
+                    { id: 'tx-11', month: '2026-12', date: '2026-12-09', type: 'expense', groupId: 'istri', itemId: 'skincare_istri', desc: 'Restock Skincare Istri', amount: 320000, source: 'Rekening Istri', memberId: 'mem_istri' },
+                    { id: 'tx-12', month: '2026-12', date: '2026-12-10', type: 'expense', groupId: 'suami', itemId: 'transport_suami', desc: 'Bensin & Parkir Kerja', amount: 130000, source: 'Rekening Suami', memberId: 'mem_suami' },
+                    { id: 'tx-13', month: '2026-12', date: '2026-12-11', type: 'expense', groupId: 'gayahidup', itemId: 'shopping_dll', desc: 'Makan Bersama Akhir Pekan', amount: 260000, source: 'Rekening Suami', memberId: 'mem_suami' }
+                ]
+            };
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('dompetkeluarga_v2');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && Array.isArray(parsed.periods) && parsed.periods.length > 0) {
+                        state = parsed;
+                        return;
+                    }
+                } catch (e) {
+                    console.error('Gagal memuat data lokal:', e);
+                }
+            }
+            seedInitialData();
+        }
+
+        function saveState(skipCloudSync = false) {
+            localStorage.setItem('dompetkeluarga_v2', JSON.stringify(state));
+            if (!skipCloudSync && gsheetConfig.url && gsheetConfig.autoSync) {
+                clearTimeout(syncDebounceTimer);
+                updateGSheetStatusUI('syncing');
+                syncDebounceTimer = setTimeout(() => {
+                    pushToGSheet(true);
+                }, 900);
+            }
+        }
+
+        function resetToDefaultData() {
+            seedInitialData();
+            saveState();
+            closeModal('confirmModal');
+            renderAll();
+            showToast('Data berhasil dikembalikan ke pengaturan awal Desember 2026');
+        }
+
+        // ==========================================
+        // 3. KALKULASI METRIK BULAN AKTIF
+        // ==========================================
+        function getMonthMetrics(monthId) {
+            const monthTx = state.transactions.filter(t => t.month === monthId);
+            if (!state.budgetsByMonth[monthId]) {
+                state.budgetsByMonth[monthId] = buildDefaultBudgetMap(state.categoryGroups);
+            }
+            const monthBudget = state.budgetsByMonth[monthId];
+
+            // 1. Pemasukan per sumber
+            const incomeBySource = {};
+            state.incomeItems.forEach(inc => { incomeBySource[inc.id] = 0; });
+            let totalIncome = 0;
+
+            monthTx.filter(t => t.type === 'income').forEach(t => {
+                if (incomeBySource.hasOwnProperty(t.itemId)) {
+                    incomeBySource[t.itemId] += t.amount;
+                } else {
+                    incomeBySource[t.itemId] = (incomeBySource[t.itemId] || 0) + t.amount;
+                }
+                totalIncome += t.amount;
+            });
+
+            // 2. Realisasi per Sub-Pos
+            const actualByItem = {};
+            monthTx.filter(t => t.type === 'expense' || t.type === 'saving').forEach(t => {
+                actualByItem[t.itemId] = (actualByItem[t.itemId] || 0) + t.amount;
+            });
+
+            // 3. Rekap per Kategori & Rasio
+            let totalRoutineBudget = 0;
+            let totalRoutineActual = 0;
+            let totalSavingBudget = 0;
+            let totalSavingActual = 0;
+            let budgetNeeds = 0;
+            let budgetWants = 0;
+
+            const groupSummaries = state.categoryGroups.map(group => {
+                let gBudget = 0;
+                let gActual = 0;
+                const itemsDetail = group.items.map(item => {
+                    const b = monthBudget[item.id] ?? item.defaultBudget ?? 0;
+                    const a = actualByItem[item.id] || 0;
+                    gBudget += b;
+                    gActual += a;
+
+                    const rType = item.ratioType || group.ratioType;
+                    if (rType === 'needs') budgetNeeds += b;
+                    else if (rType === 'wants') budgetWants += b;
+
+                    return { ...item, budget: b, actual: a, ratioType: rType };
+                });
+
+                const isSavingGroup = group.ratioType === 'savings' || group.id === 'tabungan';
+                if (isSavingGroup) {
+                    totalSavingBudget += gBudget;
+                    totalSavingActual += gActual;
+                } else {
+                    totalRoutineBudget += gBudget;
+                    totalRoutineActual += gActual;
+                }
+
+                return { ...group, isSavingGroup, budget: gBudget, actual: gActual, items: itemsDetail };
+            });
+
+            const unallocatedSurplus = Math.max(0, totalIncome - totalRoutineBudget - totalSavingBudget);
+            const totalProjectedSavings = totalSavingBudget + unallocatedSurplus;
+
+            return {
+                monthTx,
+                incomeBySource,
+                totalIncome,
+                totalRoutineBudget,
+                totalRoutineActual,
+                totalSavingBudget,
+                totalSavingActual,
+                unallocatedSurplus,
+                totalProjectedSavings,
+                budgetNeeds,
+                budgetWants,
+                groupSummaries
+            };
+        }
+
+        // ==========================================
+        // 4. RENDER UI COMPONENTS
+        // ==========================================
+        function renderAll() {
+            renderMonthSelector();
+            renderActiveMemberHeader();
+            const metrics = getMonthMetrics(state.currentMonth);
+            renderSummaryCards(metrics);
+            renderHealthRatio(metrics);
+            renderIncomeGrid(metrics);
+            renderBudgetCategories(metrics);
+            renderTransactions();
+            renderMembersView();
+            updateCharts(metrics);
+            document.getElementById('txCountBadge').textContent = metrics.monthTx.length;
+            document.getElementById('memberCountBadge').textContent = state.members.length;
+            lucide.createIcons();
+        }
+
+        function renderMonthSelector() {
+            const select = document.getElementById('monthSelector');
+            select.innerHTML = state.periods.map(ym => `<option value="${ym}">${formatMonthLabel(ym)}</option>`).join('');
+            select.value = state.currentMonth;
+        }
+
+        function renderActiveMemberHeader() {
+            let active = state.members.find(m => m.id === state.activeMemberId);
+            if (!active && state.members.length > 0) {
+                active = state.members[0];
+                state.activeMemberId = active.id;
+            }
+            if (!active) return;
+
+            const avatar = document.getElementById('activeMemberAvatar');
+            const label = document.getElementById('activeMemberLabel');
+            avatar.textContent = active.name.charAt(0).toUpperCase();
+            avatar.className = `w-6 h-6 rounded-full font-bold text-xs flex items-center justify-center ${getColorClasses(active.color)}`;
+            label.textContent = active.name;
+        }
+
+        function renderSummaryCards(m) {
+            document.getElementById('cardTotalIncome').textContent = formatRupiah(m.totalIncome);
+            const topIncomes = state.incomeItems.slice(0, 2).map(i => `${i.name.replace('Gaji ', '')} ${formatRupiah(m.incomeBySource[i.id] || 0)}`).join(' • ');
+            document.getElementById('cardIncomeBreakdown').textContent = topIncomes || 'Belum ada sumber pemasukan';
+
+            document.getElementById('cardTotalExpense').textContent = formatRupiah(m.totalRoutineActual);
+            document.getElementById('cardBudgetExpense').textContent = formatRupiah(m.totalRoutineBudget);
+            const expPct = m.totalRoutineBudget > 0 ? Math.round((m.totalRoutineActual / m.totalRoutineBudget) * 100) : 0;
+            const pctEl = document.getElementById('cardExpensePct');
+            pctEl.textContent = `${expPct}% terpakai`;
+            pctEl.className = `font-semibold ${expPct > 90 ? 'text-rose-600' : expPct >= 75 ? 'text-amber-600' : 'text-emerald-600'}`;
+
+            document.getElementById('cardTotalSavings').textContent = formatRupiah(m.totalProjectedSavings);
+            document.getElementById('cardSavingsSub').textContent = 
+                `Pos Tabungan ${formatRupiah(m.totalSavingBudget)} + Sisa ${formatRupiah(m.unallocatedSurplus)}`;
+
+            const remaining = m.totalRoutineBudget - m.totalRoutineActual;
+            const remEl = document.getElementById('cardRemainingBudget');
+            remEl.textContent = formatRupiah(remaining);
+            remEl.className = `font-display font-bold text-2xl ${remaining < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+            document.getElementById('cardDailySafe').textContent = remaining >= 0 
+                ? `Sisa kuota belanja rutin bulan ini` 
+                : `Melebihi anggaran sebesar ${formatRupiah(Math.abs(remaining))}`;
+        }
+
+        function renderHealthRatio(m) {
+            const base = m.totalIncome > 0 ? m.totalIncome : (m.totalRoutineBudget + m.totalSavingBudget);
+            if (base <= 0) return;
+
+            const needsPct = ((m.budgetNeeds / base) * 100).toFixed(1);
+            const wantsPct = ((m.budgetWants / base) * 100).toFixed(1);
+            const savingsPct = Math.max(0, (100 - parseFloat(needsPct) - parseFloat(wantsPct))).toFixed(1);
+
+            document.getElementById('barNeeds').style.width = `${Math.min(100, needsPct)}%`;
+            document.getElementById('barWants').style.width = `${Math.min(100, wantsPct)}%`;
+            document.getElementById('barSavings').style.width = `${Math.min(100, savingsPct)}%`;
+
+            document.getElementById('ratioNeedsText').textContent = `${needsPct}% (${formatRupiah(m.budgetNeeds)})`;
+            document.getElementById('ratioWantsText').textContent = `${wantsPct}% (${formatRupiah(m.budgetWants)})`;
+            document.getElementById('ratioSavingsText').textContent = `${savingsPct}% (${formatRupiah(m.totalProjectedSavings)})`;
+
+            const badge = document.getElementById('healthBadge');
+            if (parseFloat(savingsPct) >= 20 && parseFloat(needsPct) <= 60) {
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 self-start';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Sangat Sehat (Tabungan ≥ 20%)`;
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 self-start';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Perlu Penyesuaian Pos`;
+            }
+        }
+
+        function renderIncomeGrid(m) {
+            const grid = document.getElementById('incomeGrid');
+            grid.innerHTML = state.incomeItems.map(item => {
+                const val = m.incomeBySource[item.id] || 0;
+                const canDelete = state.incomeItems.length > 1;
+                return `
+                    <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/70 group relative">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs text-slate-500 font-medium truncate">${item.name}</span>
+                            ${canDelete ? `
+                                <button onclick="confirmDeleteIncomeSource('${item.id}', '${item.name}')" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 transition" title="Hapus Pos Penghasilan">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                        <div class="font-display font-bold text-sm sm:text-base text-slate-900 mt-1">${formatRupiah(val)}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderBudgetCategories(m) {
+            const container = document.getElementById('budgetCategoriesContainer');
+            if (m.groupSummaries.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-10 text-center border border-dashed border-slate-300">
+                        <p class="text-sm font-semibold text-slate-700">Belum ada kategori anggaran</p>
+                        <p class="text-xs text-slate-500 mt-1 mb-4">Klik tombol "+ Tambah Kategori Baru" untuk mulai menyusun pos anggaran.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = m.groupSummaries.map(group => {
+                const groupPct = group.budget > 0 ? Math.min(100, Math.round((group.actual / group.budget) * 100)) : 0;
+                const rawPct = group.budget > 0 ? Math.round((group.actual / group.budget) * 100) : 0;
+                
+                let barColor = 'bg-emerald-500';
+                let badgeStyle = 'bg-emerald-50 text-emerald-700';
+                if (group.isSavingGroup) {
+                    barColor = 'bg-blue-600';
+                    badgeStyle = 'bg-blue-50 text-blue-700';
+                } else if (rawPct > 90) {
+                    barColor = 'bg-rose-500';
+                    badgeStyle = 'bg-rose-50 text-rose-700';
+                } else if (rawPct >= 75) {
+                    barColor = 'bg-amber-500';
+                    badgeStyle = 'bg-amber-50 text-amber-700';
+                }
+
+                const itemsHtml = group.items.length === 0 
+                    ? `<p class="text-xs text-slate-400 italic py-3 text-center">Belum ada sub-pos. Klik "+ Tambah Sub-Pos" di bawah.</p>`
+                    : group.items.map(item => {
+                        const itemPct = item.budget > 0 ? Math.min(100, Math.round((item.actual / item.budget) * 100)) : 0;
+                        const itemRawPct = item.budget > 0 ? Math.round((item.actual / item.budget) * 100) : 0;
+                        let itemBarColor = group.isSavingGroup ? 'bg-blue-500' : (itemRawPct > 90 ? 'bg-rose-500' : itemRawPct >= 75 ? 'bg-amber-400' : 'bg-emerald-500');
+                        const remItem = item.budget - item.actual;
+
+                        return `
+                            <div class="py-2.5 border-t border-slate-100 first:border-t-0 group/item">
+                                <div class="flex items-center justify-between text-xs mb-1.5 gap-2">
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <span class="font-semibold text-slate-700 truncate">${item.name}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <span class="text-slate-500">
+                                            <strong class="text-slate-900">${formatRupiah(item.actual)}</strong> / ${formatRupiah(item.budget)}
+                                        </span>
+                                        <button onclick="openSubItemModal('edit', '${group.id}', '${item.id}')" class="text-slate-400 hover:text-emerald-600 p-1 rounded transition" title="Edit Sub-Pos & Anggaran">
+                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                        <button onclick="confirmDeleteSubItem('${group.id}', '${item.id}', '${item.name}')" class="text-slate-400 hover:text-rose-600 p-1 rounded transition" title="Hapus Sub-Pos">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="${itemBarColor} h-full rounded-full progress-transition" style="width: ${itemPct}%"></div>
+                                </div>
+                                <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                                    <span>${itemRawPct}% ${group.isSavingGroup ? 'tercapai' : 'terpakai'}</span>
+                                    <span class="${remItem < 0 ? 'text-rose-600 font-semibold' : ''}">
+                                        ${group.isSavingGroup ? (remItem <= 0 ? 'Target Tercapai!' : `Kurang ${formatRupiah(remItem)}`) : (remItem >= 0 ? `Sisa ${formatRupiah(remItem)}` : `Over ${formatRupiah(Math.abs(remItem))}`)}
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                                        <i data-lucide="${group.icon || 'folder'}" class="w-4 h-4"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 truncate">${group.name}</h3>
+                                        <p class="text-xs text-slate-500">Anggaran: <strong>${formatRupiah(group.budget)}</strong></p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeStyle}">${rawPct}%</span>
+                                    <button onclick="confirmDeleteCategory('${group.id}', '${group.name}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Hapus Kategori Ini">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Group Overall Progress -->
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3">
+                                <div class="${barColor} h-full rounded-full progress-transition" style="width: ${groupPct}%"></div>
+                            </div>
+
+                            <!-- Sub-items -->
+                            <div class="space-y-0.5">
+                                ${itemsHtml}
+                            </div>
+                        </div>
+
+                        <!-- Footer Action: + Tambah Sub-Pos -->
+                        <div class="pt-3 mt-3 border-t border-slate-100 flex justify-between items-center">
+                            <button onclick="openSubItemModal('add', '${group.id}')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2.5 py-1.5 rounded-lg transition">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                Tambah Sub-Pos
+                            </button>
+                            <span class="text-[11px] text-slate-400">${group.items.length} pos anggaran</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTransactions() {
+            // Update filter dropdowns dynamically
+            const filterGroupEl = document.getElementById('filterGroup');
+            const prevGroupVal = filterGroupEl.value || 'ALL';
+            filterGroupEl.innerHTML = `<option value="ALL">Semua Kategori</option>` +
+                state.categoryGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('') +
+                `<option value="income">Pemasukan</option>`;
+            filterGroupEl.value = prevGroupVal;
+
+            const filterMemberEl = document.getElementById('filterRecorder');
+            const prevMemberVal = filterMemberEl.value || 'ALL';
+            filterMemberEl.innerHTML = `<option value="ALL">Semua Anggota</option>` +
+                state.members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+            filterMemberEl.value = prevMemberVal;
+
+            const filterGroup = filterGroupEl.value;
+            const filterMember = filterMemberEl.value;
+
+            let list = state.transactions
+                .filter(t => t.month === state.currentMonth)
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (filterGroup !== 'ALL') list = list.filter(t => t.groupId === filterGroup);
+            if (filterMember !== 'ALL') list = list.filter(t => t.memberId === filterMember);
+
+            const tbody = document.getElementById('transactionTableBody');
+            const emptyState = document.getElementById('emptyTxState');
+
+            if (list.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = list.map(tx => {
+                const subName = getSubCategoryName(tx.itemId);
+                const member = state.members.find(m => m.id === tx.memberId) || { name: 'Keluarga', color: 'emerald' };
+                const isIncome = tx.type === 'income';
+                const isSaving = tx.type === 'saving';
+                const amountColor = isIncome ? 'text-emerald-600' : isSaving ? 'text-blue-600' : 'text-slate-900';
+                const sign = isIncome ? '+' : '-';
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">${tx.date}</td>
+                        <td class="py-3 px-3">
+                            <span class="inline-block text-xs font-semibold text-slate-800">${subName}</span>
+                        </td>
+                        <td class="py-3 px-3 text-xs text-slate-600">${tx.desc}</td>
+                        <td class="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">${tx.source}</td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getColorClasses(member.color)}">${member.name}</span>
+                        </td>
+                        <td class="py-3 px-3 text-right font-display font-bold text-xs sm:text-sm ${amountColor} whitespace-nowrap">
+                            ${sign} ${formatRupiah(tx.amount)}
+                        </td>
+                        <td class="py-3 px-2 text-center">
+                            <button onclick="deleteTransaction('${tx.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded transition" title="Hapus Transaksi">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderMembersView() {
+            const grid = document.getElementById('membersGrid');
+            const monthTx = state.transactions.filter(t => t.month === state.currentMonth);
+
+            grid.innerHTML = state.members.map(member => {
+                const isActive = member.id === state.activeMemberId;
+                const memberTx = monthTx.filter(t => t.memberId === member.id);
+                const totalIncome = memberTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+                const totalExpense = memberTx.filter(t => t.type === 'expense' || t.type === 'saving').reduce((s, t) => s + t.amount, 0);
+                const canDelete = state.members.length > 1;
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 border ${isActive ? 'border-emerald-500 ring-2 ring-emerald-500/15' : 'border-slate-200/80'} shadow-2xs flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-12 h-12 rounded-2xl font-display font-bold text-lg flex items-center justify-center border ${getColorClasses(member.color)}">
+                                        ${member.name.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <h3 class="font-display font-bold text-base text-slate-900">${member.name}</h3>
+                                            ${isActive ? `<span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">Aktif</span>` : ''}
+                                        </div>
+                                        <p class="text-xs text-slate-500">${member.role}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="openMemberModal('${member.id}')" class="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-slate-50 transition" title="Edit Profil">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    ${canDelete ? `
+                                        <button onclick="confirmDeleteMember('${member.id}', '${member.name}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition" title="Hapus Anggota">
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </div>
+
+                            <!-- Statistik Anggota Bulan Ini -->
+                            <div class="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs mb-4">
+                                <div>
+                                    <span class="text-slate-400 block text-[11px]">Pemasukan (${formatMonthLabel(state.currentMonth)})</span>
+                                    <strong class="text-emerald-600 font-display text-sm">${formatRupiah(totalIncome)}</strong>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[11px]">Pengeluaran / Pos</span>
+                                    <strong class="text-slate-800 font-display text-sm">${formatRupiah(totalExpense)}</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                            <span class="text-[11px] text-slate-400">${memberTx.length} transaksi bulan ini</span>
+                            ${!isActive ? `
+                                <button onclick="setActiveMember('${member.id}')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+                                    Gunakan Profil Ini →
+                                </button>
+                            ` : `<span class="text-xs font-semibold text-slate-400">Sedang digunakan</span>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getSubCategoryName(itemId) {
+            for (const inc of state.incomeItems) {
+                if (inc.id === itemId) return inc.name;
+            }
+            for (const g of state.categoryGroups) {
+                for (const item of g.items) {
+                    if (item.id === itemId) return `${g.name} • ${item.name}`;
+                }
+            }
+            return itemId;
+        }
+
+        // ==========================================
+        // 5. CHARTS (CHART.JS)
+        // ==========================================
+        function updateCharts(m) {
+            const routineGroups = m.groupSummaries.filter(g => !g.isSavingGroup);
+            const labels = routineGroups.map(g => g.name);
+            const actualData = routineGroups.map(g => g.actual);
+            const budgetData = routineGroups.map(g => g.budget);
+
+            const ctxDoughnut = document.getElementById('expenseDoughnutChart').getContext('2d');
+            if (doughnutChartInstance) doughnutChartInstance.destroy();
+            doughnutChartInstance = new Chart(ctxDoughnut, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: actualData,
+                        backgroundColor: ['#10b981', '#14b8a6', '#f43f5e', '#6366f1', '#f59e0b', '#8b5cf6', '#ec4899'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11, family: 'Inter' } } }
+                    },
+                    cutout: '65%'
+                }
+            });
+
+            const ctxBar = document.getElementById('budgetBarChart').getContext('2d');
+            if (barChartInstance) barChartInstance.destroy();
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Anggaran', data: budgetData, backgroundColor: '#cbd5e1', borderRadius: 6 },
+                        { label: 'Realisasi', data: actualData, backgroundColor: '#059669', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: val => 'Rp ' + (val / 1000000).toFixed(1) + 'jt',
+                                font: { size: 10 }
+                            }
+                        },
+                        x: { ticks: { font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 6. PERIODE DINAMIS (DESEMBER 2026 - SETERUSNYA)
+        // ==========================================
+        function addNextMonthPeriod(switchToNew = true) {
+            const lastPeriod = state.periods[state.periods.length - 1] || '2026-12';
+            const nextPeriod = getNextMonthId(lastPeriod);
+            state.periods.push(nextPeriod);
+            // Salin struktur anggaran dari bulan terakhir ke bulan baru
+            state.budgetsByMonth[nextPeriod] = { ...(state.budgetsByMonth[lastPeriod] || buildDefaultBudgetMap(state.categoryGroups)) };
+            if (switchToNew) {
+                state.currentMonth = nextPeriod;
+            }
+            saveState();
+            renderAll();
+            showToast(`Periode ${formatMonthLabel(nextPeriod)} ditambahkan!`);
+        }
+
+        function copyBudgetToNextMonth() {
+            const idx = state.periods.indexOf(state.currentMonth);
+            let nextMonthId;
+            if (idx === -1 || idx >= state.periods.length - 1) {
+                nextMonthId = getNextMonthId(state.currentMonth);
+                state.periods.push(nextMonthId);
+            } else {
+                nextMonthId = state.periods[idx + 1];
+            }
+            state.budgetsByMonth[nextMonthId] = { ...state.budgetsByMonth[state.currentMonth] };
+            saveState();
+            renderMonthSelector();
+            showToast(`Anggaran disalin ke ${formatMonthLabel(nextMonthId)}`);
+        }
+
+        // ==========================================
+        // 7. CRUD KATEGORI & SUB-POS ANGGARAN
+        // ==========================================
+        function openAddCategoryModal() {
+            document.getElementById('newCatName').value = '';
+            document.getElementById('newCatFirstItemName').value = '';
+            document.getElementById('newCatFirstItemBudget').value = '';
+            openModal('addCategoryModal');
+        }
+
+        function handleAddCategory(e) {
+            e.preventDefault();
+            const name = document.getElementById('newCatName').value.trim();
+            const ratioType = document.getElementById('newCatRatioType').value;
+            const firstItemName = document.getElementById('newCatFirstItemName').value.trim();
+            const firstItemBudget = parseFloat(document.getElementById('newCatFirstItemBudget').value) || 0;
+
+            const newGroupId = 'cat_' + Date.now();
+            const newItemId = 'item_' + Date.now();
+
+            state.categoryGroups.push({
+                id: newGroupId,
+                name,
+                icon: ratioType === 'savings' ? 'piggy-bank' : 'folder',
+                ratioType,
+                items: [{
+                    id: newItemId,
+                    name: firstItemName,
+                    defaultBudget: firstItemBudget,
+                    ratioType
+                }]
+            });
+
+            // Terapkan anggaran awal item baru ke bulan aktif & bulan setelahnya
+            state.periods.forEach(p => {
+                if (!state.budgetsByMonth[p]) state.budgetsByMonth[p] = {};
+                state.budgetsByMonth[p][newItemId] = firstItemBudget;
+            });
+
+            saveState();
+            closeModal('addCategoryModal');
+            renderAll();
+            showToast(`Kategori "${name}" berhasil ditambahkan!`);
+        }
+
+        function confirmDeleteCategory(groupId, groupName) {
+            openConfirmModal(
+                `Hapus Kategori "${groupName}"?`,
+                'Kategori dan seluruh sub-pos di dalamnya akan dihapus dari daftar anggaran.',
+                () => {
+                    state.categoryGroups = state.categoryGroups.filter(g => g.id !== groupId);
+                    saveState();
+                    closeModal('confirmModal');
+                    renderAll();
+                    showToast(`Kategori "${groupName}" dihapus`);
+                }
+            );
+        }
+
+        function openSubItemModal(mode, groupId, itemId = null) {
+            const group = state.categoryGroups.find(g => g.id === groupId);
+            if (!group) return;
+
+            document.getElementById('subItemMode').value = mode;
+            document.getElementById('subItemGroupId').value = groupId;
+            document.getElementById('subItemId').value = itemId || '';
+            document.getElementById('subItemModalSubtitle').textContent = `Kategori: ${group.name}`;
+
+            if (mode === 'edit' && itemId) {
+                const item = group.items.find(i => i.id === itemId);
+                document.getElementById('subItemModalTitle').textContent = 'Edit Sub-Pos Anggaran';
+                document.getElementById('subItemNameInput').value = item.name;
+                document.getElementById('subItemBudgetInput').value = state.budgetsByMonth[state.currentMonth]?.[itemId] ?? item.defaultBudget ?? 0;
+                document.getElementById('subItemRatioInput').value = item.ratioType || group.ratioType;
+            } else {
+                document.getElementById('subItemModalTitle').textContent = 'Tambah Sub-Pos Anggaran';
+                document.getElementById('subItemNameInput').value = '';
+                document.getElementById('subItemBudgetInput').value = '';
+                document.getElementById('subItemRatioInput').value = group.ratioType;
+            }
+
+            openModal('subItemModal');
+        }
+
+        function handleSaveSubItem(e) {
+            e.preventDefault();
+            const mode = document.getElementById('subItemMode').value;
+            const groupId = document.getElementById('subItemGroupId').value;
+            const itemId = document.getElementById('subItemId').value;
+            const name = document.getElementById('subItemNameInput').value.trim();
+            const budget = parseFloat(document.getElementById('subItemBudgetInput').value) || 0;
+            const ratioType = document.getElementById('subItemRatioInput').value;
+
+            const group = state.categoryGroups.find(g => g.id === groupId);
+            if (!group) return;
+
+            if (mode === 'edit') {
+                const item = group.items.find(i => i.id === itemId);
+                if (item) {
+                    item.name = name;
+                    item.ratioType = ratioType;
+                    if (!state.budgetsByMonth[state.currentMonth]) state.budgetsByMonth[state.currentMonth] = {};
+                    state.budgetsByMonth[state.currentMonth][itemId] = budget;
+                }
+                showToast(`Sub-pos "${name}" diperbarui`);
+            } else {
+                const newId = 'item_' + Date.now();
+                group.items.push({ id: newId, name, defaultBudget: budget, ratioType });
+                state.periods.forEach(p => {
+                    if (!state.budgetsByMonth[p]) state.budgetsByMonth[p] = {};
+                    state.budgetsByMonth[p][newId] = budget;
+                });
+                showToast(`Sub-pos "${name}" ditambahkan`);
+            }
+
+            saveState();
+            closeModal('subItemModal');
+            renderAll();
+        }
+
+        function confirmDeleteSubItem(groupId, itemId, itemName) {
+            openConfirmModal(
+                `Hapus Sub-Pos "${itemName}"?`,
+                'Sub-pos ini akan dihapus dari rencana anggaran.',
+                () => {
+                    const group = state.categoryGroups.find(g => g.id === groupId);
+                    if (group) {
+                        group.items = group.items.filter(i => i.id !== itemId);
+                    }
+                    saveState();
+                    closeModal('confirmModal');
+                    renderAll();
+                    showToast(`Sub-pos "${itemName}" dihapus`);
+                }
+            );
+        }
+
+        // Pos Penghasilan Dinamis
+        function openAddIncomeSourceModal() {
+            document.getElementById('newIncomeSourceName').value = '';
+            openModal('addIncomeSourceModal');
+        }
+
+        function handleAddIncomeSource(e) {
+            e.preventDefault();
+            const name = document.getElementById('newIncomeSourceName').value.trim();
+            state.incomeItems.push({ id: 'inc_' + Date.now(), name });
+            saveState();
+            closeModal('addIncomeSourceModal');
+            renderAll();
+            showToast(`Pos penghasilan "${name}" ditambahkan`);
+        }
+
+        function confirmDeleteIncomeSource(incId, incName) {
+            openConfirmModal(
+                `Hapus Pos Penghasilan "${incName}"?`,
+                'Pos sumber penghasilan ini akan dihapus dari daftar.',
+                () => {
+                    state.incomeItems = state.incomeItems.filter(i => i.id !== incId);
+                    saveState();
+                    closeModal('confirmModal');
+                    renderAll();
+                    showToast(`Pos "${incName}" dihapus`);
+                }
+            );
+        }
+
+        // ==========================================
+        // 8. CRUD PROFIL ANGGOTA KELUARGA
+        // ==========================================
+        function cycleActiveMember() {
+            if (state.members.length === 0) return;
+            const idx = state.members.findIndex(m => m.id === state.activeMemberId);
+            const nextIdx = (idx + 1) % state.members.length;
+            state.activeMemberId = state.members[nextIdx].id;
+            saveState();
+            renderAll();
+            showToast(`Profil aktif: ${state.members[nextIdx].name}`);
+        }
+
+        function setActiveMember(memberId) {
+            state.activeMemberId = memberId;
+            const m = state.members.find(x => x.id === memberId);
+            saveState();
+            renderAll();
+            if (m) showToast(`Beralih ke profil ${m.name}`);
+        }
+
+        function openMemberModal(memberId = null) {
+            const editIdEl = document.getElementById('memberEditId');
+            const nameEl = document.getElementById('memberNameInput');
+            const roleEl = document.getElementById('memberRoleInput');
+            const colorEl = document.getElementById('memberColorInput');
+            const autoCatWrap = document.getElementById('autoCreateBudgetCatWrapper');
+
+            if (memberId) {
+                const m = state.members.find(x => x.id === memberId);
+                document.getElementById('memberModalTitle').textContent = 'Edit Profil Anggota';
+                editIdEl.value = m.id;
+                nameEl.value = m.name;
+                roleEl.value = m.role;
+                colorEl.value = m.color;
+                autoCatWrap.classList.add('hidden');
+            } else {
+                document.getElementById('memberModalTitle').textContent = 'Tambah Anggota Keluarga';
+                editIdEl.value = '';
+                nameEl.value = '';
+                roleEl.value = 'Anggota / Pasangan';
+                colorEl.value = 'purple';
+                autoCatWrap.classList.remove('hidden');
+                document.getElementById('autoCreateBudgetCat').checked = false;
+            }
+            openModal('memberModal');
+        }
+
+        function handleSaveMember(e) {
+            e.preventDefault();
+            const editId = document.getElementById('memberEditId').value;
+            const name = document.getElementById('memberNameInput').value.trim();
+            const role = document.getElementById('memberRoleInput').value;
+            const color = document.getElementById('memberColorInput').value;
+
+            if (editId) {
+                const m = state.members.find(x => x.id === editId);
+                if (m) {
+                    m.name = name;
+                    m.role = role;
+                    m.color = color;
+                }
+                showToast(`Profil "${name}" diperbarui`);
+            } else {
+                const newId = 'mem_' + Date.now();
+                state.members.push({ id: newId, name, role, color });
+
+                if (document.getElementById('autoCreateBudgetCat').checked) {
+                    const catId = 'cat_' + Date.now();
+                    const itemId = 'item_' + Date.now();
+                    state.categoryGroups.push({
+                        id: catId,
+                        name: `Kebutuhan ${name}`,
+                        icon: 'user',
+                        ratioType: 'wants',
+                        items: [{ id: itemId, name: `Uang Saku / Kebutuhan ${name}`, defaultBudget: 200000, ratioType: 'wants' }]
+                    });
+                    state.periods.forEach(p => {
+                        if (!state.budgetsByMonth[p]) state.budgetsByMonth[p] = {};
+                        state.budgetsByMonth[p][itemId] = 200000;
+                    });
+                }
+                showToast(`Anggota keluarga "${name}" ditambahkan!`);
+            }
+
+            saveState();
+            closeModal('memberModal');
+            renderAll();
+        }
+
+        function confirmDeleteMember(memberId, memberName) {
+            if (state.members.length <= 1) {
+                showToast('Minimal harus tersisa 1 profil anggota keluarga', 'error');
+                return;
+            }
+            openConfirmModal(
+                `Hapus Profil "${memberName}"?`,
+                'Profil anggota keluarga ini akan dihapus dari daftar.',
+                () => {
+                    state.members = state.members.filter(m => m.id !== memberId);
+                    if (state.activeMemberId === memberId && state.members.length > 0) {
+                        state.activeMemberId = state.members[0].id;
+                    }
+                    saveState();
+                    closeModal('confirmModal');
+                    renderAll();
+                    showToast(`Profil "${memberName}" dihapus`);
+                }
+            );
+        }
+
+        // ==========================================
+        // 9. TRANSAKSI, MODAL & EKSPOR CSV
+        // ==========================================
+        function switchTab(tabName) {
+            ['dashboard', 'transactions', 'members', 'analytics'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-slate-500');
+            });
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.add('tab-active');
+            activeBtn.classList.remove('text-slate-500');
+
+            if (tabName === 'analytics') {
+                updateCharts(getMonthMetrics(state.currentMonth));
+            }
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const btn = document.getElementById('confirmExecuteBtn');
+            btn.onclick = onConfirm;
+            openModal('confirmModal');
+        }
+
+        function openTransactionModal(defaultType = 'expense') {
+            setTxType(defaultType);
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txDesc').value = '';
+            document.getElementById('txDate').value = `${state.currentMonth}-15`;
+
+            // Isi pilihan anggota keluarga
+            const memberSelect = document.getElementById('txMember');
+            memberSelect.innerHTML = state.members.map(m => `<option value="${m.id}">${m.name} (${m.role})</option>`).join('');
+            memberSelect.value = state.activeMemberId;
+
+            openModal('transactionModal');
+        }
+
+        function setTxType(type) {
+            document.getElementById('txType').value = type;
+            const btns = {
+                expense: document.getElementById('btnTypeExpense'),
+                saving: document.getElementById('btnTypeSaving'),
+                income: document.getElementById('btnTypeIncome')
+            };
+            Object.keys(btns).forEach(k => {
+                if (k === type) {
+                    btns[k].className = 'py-2 px-3 rounded-xl text-xs font-semibold border border-emerald-600 bg-emerald-50 text-emerald-700 transition';
+                } else {
+                    btns[k].className = 'py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition';
+                }
+            });
+
+            const select = document.getElementById('txCategory');
+            if (type === 'income') {
+                select.innerHTML = state.incomeItems.map(i => `<option value="income|${i.id}">${i.name}</option>`).join('');
+            } else if (type === 'saving') {
+                const savingGroups = state.categoryGroups.filter(g => g.ratioType === 'savings' || g.id === 'tabungan');
+                const targetGroups = savingGroups.length > 0 ? savingGroups : state.categoryGroups;
+                select.innerHTML = targetGroups.map(g => `
+                    <optgroup label="${g.name}">
+                        ${g.items.map(i => `<option value="${g.id}|${i.id}">${i.name}</option>`).join('')}
+                    </optgroup>
+                `).join('');
+            } else {
+                const expenseGroups = state.categoryGroups.filter(g => g.ratioType !== 'savings' && g.id !== 'tabungan');
+                select.innerHTML = expenseGroups.map(g => `
+                    <optgroup label="${g.name}">
+                        ${g.items.map(i => `<option value="${g.id}|${i.id}">${i.name}</option>`).join('')}
+                    </optgroup>
+                `).join('');
+            }
+        }
+
+        function handleSaveTransaction(e) {
+            e.preventDefault();
+            const type = document.getElementById('txType').value;
+            const amount = parseFloat(document.getElementById('txAmount').value);
+            const catVal = document.getElementById('txCategory').value;
+            if (!catVal) {
+                showToast('Pilih kategori terlebih dahulu', 'error');
+                return;
+            }
+            const [groupId, itemId] = catVal.split('|');
+            const desc = document.getElementById('txDesc').value.trim();
+            const date = document.getElementById('txDate').value;
+            const memberId = document.getElementById('txMember').value;
+            const source = document.getElementById('txSource').value;
+
+            // Pastikan periode dari tanggal masuk ke daftar periods
+            const txMonth = date.slice(0, 7);
+            if (!state.periods.includes(txMonth)) {
+                state.periods.push(txMonth);
+                state.periods.sort();
+            }
+
+            state.transactions.push({
+                id: 'tx-' + Date.now(),
+                month: txMonth,
+                date,
+                type,
+                groupId,
+                itemId,
+                desc,
+                amount,
+                source,
+                memberId
+            });
+
+            state.currentMonth = txMonth;
+            saveState();
+            closeModal('transactionModal');
+            renderAll();
+            showToast('Transaksi berhasil dicatat!');
+        }
+
+        function deleteTransaction(txId) {
+            state.transactions = state.transactions.filter(t => t.id !== txId);
+            saveState();
+            renderAll();
+            showToast('Transaksi dihapus');
+        }
+
+        function exportToCSV() {
+            const metrics = getMonthMetrics(state.currentMonth);
+            const monthLabel = formatMonthLabel(state.currentMonth);
+            let csv = `LAPORAN KEUANGAN KELUARGA - ${monthLabel.toUpperCase()}\n\n`;
+            csv += `RINGKASAN ANGGARAN VS REALISASI\n`;
+            csv += `Kategori,Sub-Pos Anggaran,Anggaran (Rp),Realisasi (Rp),Sisa (Rp)\n`;
+
+            metrics.groupSummaries.forEach(g => {
+                g.items.forEach(i => {
+                    csv += `"${g.name}","${i.name}",${i.budget},${i.actual},${i.budget - i.actual}\n`;
+                });
+            });
+
+            csv += `\nBUKU KAS HARIAN\n`;
+            csv += `Tanggal,Tipe,Pos,Keterangan,Sumber Dana,Anggota,Nominal (Rp)\n`;
+            metrics.monthTx.forEach(t => {
+                const m = state.members.find(x => x.id === t.memberId);
+                csv += `${t.date},${t.type},"${getSubCategoryName(t.itemId)}","${t.desc}","${t.source}","${m ? m.name : '-'}",${t.amount}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `DompetKeluarga_${state.currentMonth}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Laporan ${monthLabel} berhasil diunduh!`);
+        }
+
+        // ==========================================
+        // 10. BOOTSTRAP APLIKASI
+        // ==========================================
+        // 10. GOOGLE SHEETS CLOUD SYNC (APPS SCRIPT)
+        // ==========================================
+        function loadGSheetConfig() {
+            const saved = localStorage.getItem(GSHEET_CONFIG_KEY);
+            if (saved) {
+                try {
+                    gsheetConfig = { ...gsheetConfig, ...JSON.parse(saved) };
+                } catch (e) {
+                    console.error('Failed to parse GSheet config', e);
+                }
+            }
+            updateGSheetStatusUI(gsheetConfig.url ? 'connected' : 'local');
+        }
+
+        function saveGSheetConfigStorage() {
+            localStorage.setItem(GSHEET_CONFIG_KEY, JSON.stringify(gsheetConfig));
+        }
+
+        function updateGSheetStatusUI(statusMode) {
+            const btn = document.getElementById('gsheetStatusBtn');
+            const dot = document.getElementById('gsheetStatusDot');
+            const text = document.getElementById('gsheetStatusText');
+            const modalDot = document.getElementById('modalSyncDot');
+            const modalLabel = document.getElementById('modalSyncStatusLabel');
+            const modalTime = document.getElementById('modalLastSyncTime');
+
+            if (!btn || !dot || !text) return;
+
+            if (statusMode === 'syncing') {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+                text.textContent = 'Menyinkronkan...';
+                if (modalDot) modalDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+                if (modalLabel) modalLabel.textContent = 'Sedang menyinkronkan dengan Google Sheets...';
+            } else if (statusMode === 'error') {
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                text.textContent = 'Gagal Sync GSheet';
+                if (modalDot) modalDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                if (modalLabel) modalLabel.textContent = 'Gagal terhubung — periksa URL Web App';
+            } else if (gsheetConfig.url) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                text.textContent = 'Terhubung GSheet';
+                btn.classList.add('border-emerald-200', 'bg-emerald-50/60');
+                if (modalDot) modalDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                if (modalLabel) modalLabel.textContent = 'Terhubung ke Google Sheets';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                text.textContent = 'Mode Lokal';
+                btn.classList.remove('border-emerald-200', 'bg-emerald-50/60');
+                if (modalDot) modalDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+                if (modalLabel) modalLabel.textContent = 'Belum terhubung (Penyimpanan Lokal)';
+            }
+
+            if (modalTime) {
+                modalTime.textContent = gsheetConfig.lastSync ? `Terakhir sinkron: ${gsheetConfig.lastSync}` : 'Terakhir sinkron: -';
+            }
+        }
+
+        function openGSheetModal() {
+            document.getElementById('gsheetUrlInput').value = gsheetConfig.url || '';
+            document.getElementById('gsheetAutoSyncCheckbox').checked = gsheetConfig.autoSync !== false;
+            updateGSheetStatusUI(gsheetConfig.url ? 'connected' : 'local');
+            openModal('gsheetModal');
+        }
+
+        function saveGSheetSettings() {
+            const urlVal = document.getElementById('gsheetUrlInput').value.trim();
+            if (urlVal && !urlVal.startsWith('https://script.google.com/')) {
+                showToast('URL harus berupa Google Apps Script Web App (https://script.google.com/...)', 'error');
+                return;
+            }
+            gsheetConfig.url = urlVal;
+            gsheetConfig.autoSync = document.getElementById('gsheetAutoSyncCheckbox').checked;
+            saveGSheetConfigStorage();
+            updateGSheetStatusUI(urlVal ? 'connected' : 'local');
+
+            if (urlVal) {
+                showToast('URL Google Sheets disimpan! Mencoba memuat data...');
+                pullFromGSheet(false);
+            } else {
+                showToast('URL dihapus. Beralih ke Mode Lokal.');
+            }
+        }
+
+        function toggleAutoSync(checked) {
+            gsheetConfig.autoSync = checked;
+            saveGSheetConfigStorage();
+            showToast(checked ? 'Auto-Sync GSheet diaktifkan' : 'Auto-Sync GSheet dinonaktifkan');
+        }
+
+        async function pushToGSheet(isSilent = false) {
+            if (!gsheetConfig.url) {
+                if (!isSilent) showToast('Masukkan Web App URL Google Sheets terlebih dahulu', 'error');
+                return;
+            }
+            if (isSyncing) return;
+            isSyncing = true;
+            updateGSheetStatusUI('syncing');
+
+            try {
+                // Menggunakan text/plain agar terhindar dari CORS preflight OPTIONS di Google Apps Script
+                const response = await fetch(gsheetConfig.url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(state)
+                });
+                const result = await response.json();
+                if (result && result.status === 'success') {
+                    gsheetConfig.lastSync = result.updatedAt || new Date().toLocaleString('id-ID');
+                    saveGSheetConfigStorage();
+                    updateGSheetStatusUI('connected');
+                    if (!isSilent) showToast('Data berhasil disimpan ke Google Sheets!');
+                } else {
+                    throw new Error('Respon tidak valid dari Apps Script');
+                }
+            } catch (err) {
+                console.error('Push GSheet Error:', err);
+                updateGSheetStatusUI('error');
+                if (!isSilent) showToast('Gagal menyimpan ke Google Sheets. Cek izin akses "Anyone".', 'error');
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        async function pullFromGSheet(isInitialLoad = false) {
+            if (!gsheetConfig.url) {
+                if (!isInitialLoad) showToast('Masukkan Web App URL Google Sheets terlebih dahulu', 'error');
+                return;
+            }
+            if (isSyncing) return;
+            isSyncing = true;
+            updateGSheetStatusUI('syncing');
+
+            try {
+                const response = await fetch(gsheetConfig.url, { method: 'GET' });
+                const result = await response.json();
+
+                if (result && result.status === 'success' && result.data && Array.isArray(result.data.periods)) {
+                    state = result.data;
+                    saveState(true); // Simpan ke localStorage tanpa memicu push balik
+                    gsheetConfig.lastSync = result.updatedAt || new Date().toLocaleString('id-ID');
+                    saveGSheetConfigStorage();
+                    updateGSheetStatusUI('connected');
+                    renderAll();
+                    showToast('Data terbaru berhasil dimuat dari Google Sheets!');
+                } else if (result && result.status === 'empty') {
+                    // Sheet masih kosong -> otomatis unggah data lokal saat ini sebagai inisialisasi pertama
+                    isSyncing = false;
+                    updateGSheetStatusUI('connected');
+                    if (!isInitialLoad) showToast('Sheet masih kosong. Mengunggah data lokal awal ke GSheet...');
+                    await pushToGSheet(isInitialLoad);
+                    return;
+                } else {
+                    throw new Error('Format data GSheet tidak dikenali');
+                }
+            } catch (err) {
+                console.error('Pull GSheet Error:', err);
+                updateGSheetStatusUI('error');
+                if (!isInitialLoad) showToast('Gagal memuat data dari Google Sheets.', 'error');
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const codeText = document.getElementById('appsScriptCodeBlock').textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = codeText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Kode Google Apps Script disalin ke clipboard!');
+        }
+
+        // ==========================================
+        // 11. BOOTSTRAP APLIKASI
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            loadGSheetConfig();
+
+            document.getElementById('monthSelector').addEventListener('change', (e) => {
+                state.currentMonth = e.target.value;
+                saveState();
+                renderAll();
+            });
+
+            renderAll();
+
+            // Jika Web App URL Google Sheets sudah tersimpan, otomatis tarik data terbaru saat aplikasi dibuka
+            if (gsheetConfig.url) {
+                pullFromGSheet(true);
+            }
+        });
+    </script>
+</body>
+</html>
