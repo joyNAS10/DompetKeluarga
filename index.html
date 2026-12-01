@@ -615,30 +615,30 @@
                         <p class="text-xs text-slate-500">Simpan & muat data keluarga secara real-time ke Google Spreadsheet Anda</p>
                     </div>
                 </div>
-                <button onclick="closeModal('gsheetModal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <div class="p-6 overflow-y-auto space-y-5">
-                <!-- Status & Last Sync Info -->
-                <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex items-center gap-2">
-                        <span id="modalSyncDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-                        <span id="modalSyncStatusLabel" class="font-semibold text-slate-700">Belum terhubung ke Google Sheets</span>
-                    </div>
-                    <span id="modalLastSyncTime" class="text-slate-400">Terakhir sinkron: -</span>
-                </div>
-
-                <!-- Input URL Web App -->
+                <!-- Input URL Web App (Mode Terkunci Permanen setelah Disimpan) -->
                 <div>
-                    <label for="gsheetUrlInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Google Apps Script Web App URL
-                    </label>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="gsheetUrlInput" class="block text-xs font-semibold text-slate-700">
+                            Google Apps Script Web App URL
+                        </label>
+                        <span id="gsheetLockBadge" class="hidden inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            <i data-lucide="lock" class="w-3 h-3"></i> Tersimpan &amp; Terkunci
+                        </span>
+                    </div>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="gsheetUrlInput" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                        <button type="button" onclick="saveGSheetSettings()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shrink-0">
-                            Simpan URL
+                        <input type="url" id="gsheetUrlInput" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
+                        <button type="button" id="gsheetSaveUrlBtn" onclick="saveGSheetSettings()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
+                            Simpan &amp; Kunci URL
+                        </button>
+                        <button type="button" id="gsheetUnlockUrlBtn" onclick="unlockGSheetUrlInput()" class="hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shrink-0">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                            Ubah URL
+                        </button>
+                    </div>
+                    <div id="gsheetShareLinkRow" class="hidden mt-2 flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80 text-[11px] text-slate-600">
+                        <span>Ingin buka di HP Pasangan tanpa tempel URL ulang?</span>
+                        <button type="button" onclick="copyShareableLink()" class="font-semibold text-emerald-700 hover:text-emerald-800 underline shrink-0">
+                            Salin Tautan Langsung
                         </button>
                     </div>
                 </div>
@@ -885,11 +885,12 @@ function getOrCreateSheet(ss, name) {
         let barChartInstance = null;
 
         // Konfigurasi Google Sheets Sync
-        const GSHEET_CONFIG_KEY = 'dompetkeluarga_gsheet_cfg';
+        const GSHEET_CONFIG_KEY = 'dompetkeluarga_gsheet_cfg_v1';
         let gsheetConfig = {
             url: '',
             autoSync: true,
-            lastSync: ''
+            lastSync: '',
+            locked: false
         };
         let syncDebounceTimer = null;
         let isSyncing = false;
@@ -2008,6 +2009,10 @@ function getOrCreateSheet(ss, name) {
         // 10. GOOGLE SHEETS CLOUD SYNC (APPS SCRIPT)
         // ==========================================
         function loadGSheetConfig() {
+            // 1. Cek jika URL dibagikan lewat parameter query (?gsheet=...)
+            const urlParams = new URLSearchParams(window.location.search);
+            const sharedUrl = urlParams.get('gsheet');
+
             const saved = localStorage.getItem(GSHEET_CONFIG_KEY);
             if (saved) {
                 try {
@@ -2016,11 +2021,111 @@ function getOrCreateSheet(ss, name) {
                     console.error('Failed to parse GSheet config', e);
                 }
             }
+
+            if (sharedUrl && sharedUrl.startsWith('https://script.google.com/')) {
+                gsheetConfig.url = sharedUrl.trim();
+                gsheetConfig.locked = true;
+                gsheetConfig.autoSync = true;
+                saveGSheetConfigStorage();
+            } else if (gsheetConfig.url) {
+                // Pastikan jika sudah ada URL tersimpan, statusnya otomatis terkunci
+                gsheetConfig.locked = true;
+            }
+
+            // Minta browser menjaga penyimpanan agar tidak mudah dibersihkan otomatis
+            if (navigator.storage && navigator.storage.persist) {
+                navigator.storage.persist().catch(() => {});
+            }
+
             updateGSheetStatusUI(gsheetConfig.url ? 'connected' : 'local');
         }
 
         function saveGSheetConfigStorage() {
             localStorage.setItem(GSHEET_CONFIG_KEY, JSON.stringify(gsheetConfig));
+            // Cadangan ganda ke IndexedDB agar tahan terhadap pembersihan cache ringan
+            try {
+                const req = indexedDB.open('DompetKeluargaMetaDB', 1);
+                req.onupgradeneeded = (e) => {
+                    e.target.result.createObjectStore('settings');
+                };
+                req.onsuccess = (e) => {
+                    const db = e.target.result;
+                    const tx = db.transaction('settings', 'readwrite');
+                    tx.objectStore('settings').put(gsheetConfig, 'gsheetConfig');
+                };
+            } catch (e) {}
+        }
+
+        function restoreGSheetFromIndexedDB(callback) {
+            try {
+                const req = indexedDB.open('DompetKeluargaMetaDB', 1);
+                req.onupgradeneeded = (e) => {
+                    e.target.result.createObjectStore('settings');
+                };
+                req.onsuccess = (e) => {
+                    const db = e.target.result;
+                    const tx = db.transaction('settings', 'readonly');
+                    const getReq = tx.objectStore('settings').get('gsheetConfig');
+                    getReq.onsuccess = () => {
+                        if (getReq.result && getReq.result.url && !gsheetConfig.url) {
+                            gsheetConfig = { ...gsheetConfig, ...getReq.result, locked: true };
+                            localStorage.setItem(GSHEET_CONFIG_KEY, JSON.stringify(gsheetConfig));
+                            updateGSheetStatusUI('connected');
+                            if (callback) callback();
+                        }
+                    };
+                };
+            } catch (e) {}
+        }
+
+        function syncGSheetLockUI() {
+            const input = document.getElementById('gsheetUrlInput');
+            const saveBtn = document.getElementById('gsheetSaveUrlBtn');
+            const unlockBtn = document.getElementById('gsheetUnlockUrlBtn');
+            const lockBadge = document.getElementById('gsheetLockBadge');
+            const shareRow = document.getElementById('gsheetShareLinkRow');
+
+            if (!input) return;
+
+            if (gsheetConfig.url && gsheetConfig.locked) {
+                input.disabled = true;
+                saveBtn.classList.add('hidden');
+                unlockBtn.classList.remove('hidden');
+                lockBadge.classList.remove('hidden');
+                shareRow.classList.remove('hidden');
+            } else {
+                input.disabled = false;
+                saveBtn.classList.remove('hidden');
+                unlockBtn.classList.add('hidden');
+                lockBadge.classList.add('hidden');
+                if (gsheetConfig.url) {
+                    shareRow.classList.remove('hidden');
+                } else {
+                    shareRow.classList.add('hidden');
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function unlockGSheetUrlInput() {
+            gsheetConfig.locked = false;
+            syncGSheetLockUI();
+            const input = document.getElementById('gsheetUrlInput');
+            input.focus();
+            input.select();
+            showToast('Mode ubah URL dibuka. Silakan ganti lalu klik Simpan & Kunci URL.');
+        }
+
+        function copyShareableLink() {
+            if (!gsheetConfig.url) return;
+            const shareUrl = `${window.location.origin}${window.location.pathname}?gsheet=${encodeURIComponent(gsheetConfig.url)}`;
+            const textarea = document.createElement('textarea');
+            textarea.value = shareUrl;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Tautan dengan URL GSheet otomatis disalin!');
         }
 
         function updateGSheetStatusUI(statusMode) {
@@ -2065,6 +2170,8 @@ function getOrCreateSheet(ss, name) {
         function openGSheetModal() {
             document.getElementById('gsheetUrlInput').value = gsheetConfig.url || '';
             document.getElementById('gsheetAutoSyncCheckbox').checked = gsheetConfig.autoSync !== false;
+            gsheetConfig.locked = Boolean(gsheetConfig.url);
+            syncGSheetLockUI();
             updateGSheetStatusUI(gsheetConfig.url ? 'connected' : 'local');
             openModal('gsheetModal');
         }
@@ -2077,14 +2184,16 @@ function getOrCreateSheet(ss, name) {
             }
             gsheetConfig.url = urlVal;
             gsheetConfig.autoSync = document.getElementById('gsheetAutoSyncCheckbox').checked;
+            gsheetConfig.locked = Boolean(urlVal);
             saveGSheetConfigStorage();
+            syncGSheetLockUI();
             updateGSheetStatusUI(urlVal ? 'connected' : 'local');
 
             if (urlVal) {
-                showToast('URL Google Sheets disimpan! Mencoba memuat data...');
+                showToast('URL Google Sheets disimpan & dikunci! Memuat data...');
                 pullFromGSheet(false);
             } else {
-                showToast('URL dihapus. Beralih ke Mode Lokal.');
+                showToast('URL dikosongkan. Beralih ke Mode Lokal.');
             }
         }
 
@@ -2197,6 +2306,11 @@ function getOrCreateSheet(ss, name) {
             // Jika Web App URL Google Sheets sudah tersimpan, otomatis tarik data terbaru saat aplikasi dibuka
             if (gsheetConfig.url) {
                 pullFromGSheet(true);
+            } else {
+                // Cek cadangan di IndexedDB jika localStorage sempat terhapus
+                restoreGSheetFromIndexedDB(() => {
+                    pullFromGSheet(true);
+                });
             }
         });
     </script>
